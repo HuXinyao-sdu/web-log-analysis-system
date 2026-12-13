@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>网站日志分析系统</title>
+    <!-- 使用国内加速源 -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f0f2f5; font-family: "Microsoft YaHei", sans-serif; padding: 20px; }
+        h1 { text-align: center; margin-bottom: 20px; color: #1a1a2e; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        /* 给卡片加最小高度，防止渲染前页面高度塌陷 */
+        .card { background: #fff; border-radius: 8px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-height: 370px; }
+        .card h3 { margin-bottom: 10px; font-size: 15px; color: #333; }
+        .chart { width: 100%; height: 320px; }
+        .full { grid-column: 1 / -1; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+        th { background: #fafafa; }
+    </style>
+</head>
+<body>
+<h1>网站日志分析系统</h1>
+
+<div class="grid">
+    <div class="card"><h3>24 小时访问分布</h3><div id="hourly" class="chart"></div></div>
+    <div class="card"><h3>状态码分布</h3><div id="status" class="chart"></div></div>
+    <div class="card"><h3>Top 20 访问 IP</h3><div id="topIp" class="chart"></div></div>
+    <div class="card">
+        <h3>电影推荐结果（前 50 条）</h3>
+        <div style="height: 320px; overflow-y: auto;">
+            <table id="recTable">
+                <thead><tr><th>用户 ID</th><th>电影 ID</th><th>预测评分</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card full"><h3>Top 20 热门页面</h3><div id="topUrl" class="chart"></div></div>
+</div>
+
+<script>
+async function fetchData(url) {
+    try {
+        const response = await fetch(url);
+        return await response.json();
+    } catch (error) {
+        console.error("获取数据失败:", url, error);
+        return [];
+    }
+}
+
+// 初始化图表并应用性能优化参数
+function initChart(id) {
+    const chart = echarts.init(document.getElementById(id), null, { renderer: 'canvas' });
+    // 关闭动画，大幅提升渲染速度
+    chart.setOption({ animation: false }); 
+    return chart;
+}
+
+async function loadHourly() {
+    const data = await fetchData('/api/hourly');
+    const chart = initChart('hourly');
+    chart.setOption({
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: data.hours.map(h => h + ':00') },
+        yAxis: { type: 'value' },
+        series: [{ type: 'line', data: data.counts, smooth: true, areaStyle: { opacity: 0.3 } }]
+    });
+}
+
+async function loadStatus() {
+    const data = await fetchData('/api/status');
+    const chart = initChart('status');
+    chart.setOption({
+        tooltip: { trigger: 'item' },
+        series: [{
+            type: 'pie', radius: ['40%', '70%'],
+            data: data.map(d => ({ name: d.status, value: d.count }))
+        }]
+    });
+}
+
+async function loadTopIp() {
+    const data = await fetchData('/api/top_ip');
+    // 后端已截断，这里直接用
+    const sliced = data.reverse(); 
+    const chart = initChart('topIp');
+    chart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: '3%', right: '10%', containLabel: true },
+        xAxis: { type: 'value' },
+        yAxis: { type: 'category', data: sliced.map(d => d.ip) },
+        series: [{ type: 'bar', data: sliced.map(d => d.count), itemStyle: { color: '#5470c6' } }]
+    });
+}
+
+async function loadTopUrl() {
+    const data = await fetchData('/api/top_url');
+    const sliced = data.reverse();
+    const chart = initChart('topUrl');
+    chart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: '3%', right: '10%', containLabel: true },
+        xAxis: { type: 'value' },
+        yAxis: { type: 'category', data: sliced.map(d => d.url.length > 30 ? d.url.slice(0,30)+'…' : d.url) },
+        series: [{ type: 'bar', data: sliced.map(d => d.count), itemStyle: { color: '#91cc75' } }]
+    });
+}
+
+async function loadRecs() {
+    const data = await fetchData('/api/recs');
+    const tbody = document.querySelector('#recTable tbody');
+    let html = '';
+    // 使用字符串拼接，减少浏览器的重绘次数
+    data.forEach(r => {
+        const score = r.score ? Number(r.score).toFixed(2) : '0.00';
+        html += `<tr><td>${r.userId}</td><td>${r.movieId}</td><td>${score}</td></tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+window.onload = () => {
+    // 稍微延迟一点渲染，确保 CSS 布局已经完全撑开
+    setTimeout(() => {
+        loadHourly(); 
+        loadStatus(); 
+        loadTopIp(); 
+        loadTopUrl(); 
+        loadRecs();
+    }, 100);
+
+    window.addEventListener('resize', () => {
+        ['hourly','status','topIp','topUrl'].forEach(id => {
+            const c = echarts.getInstanceByDom(document.getElementById(id));
+            if (c) c.resize();
+        });
+    });
+};
+</script>
+</body>
+</html>

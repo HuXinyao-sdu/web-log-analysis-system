@@ -1,0 +1,13 @@
+----------------------------------------------------------------
+Sun Dec 13 16:50:14 CST 2026:
+Booting Derby version The Apache Software Foundation - Apache Derby - 10.14.2.0 - (1828579): instance a816c00e-01a2-6e98-7155-000007a7c6e8 
+on database directory /home/hadoop/Desktop/web-log-analysis-system/metastore_db with class loader org.apache.spark.sql.hive.client.IsolatedClientLoader$$anon$1@268ddc9a 
+Loaded from file:/home/hadoop/spark/jars/derby-10.14.2.0.jar
+java.vendor=Private Build
+java.runtime.version=1.8.0_452-8u452-ga~us1-0ubuntu1~20.04-b09
+user.dir=/home/hadoop/Desktop/web-log-analysis-system
+os.name=Linux
+os.arch=amd64
+os.version=5.15.0-139-generic
+derby.system.home=null
+Database Class Loader started - derby.database.classpath=''
